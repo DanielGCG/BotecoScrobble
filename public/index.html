@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BotecoScrobble</title>
+    <link rel="stylesheet" href="/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+    <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
+</head>
+<body>
+    <div id="dashboard">
+        <div class="window">
+            <div class="window-header">
+                <span>Filtros</span>
+                <a href="https://boteco.net.br" class="header-link">
+                    <button type="button">← Voltar ao Boteco.net.br</button>
+                </a>
+            </div>
+            <div class="window-content filters-bar">
+                <div class="filter-row">
+                    <div class="filter-group">
+                        <span class="filter-label">Período:</span>
+                        <div class="preset-buttons" id="periodPresets" role="group" aria-label="Intervalos predefinidos">
+                            <button type="button" class="preset-btn" data-period="24h">24h</button>
+                            <button type="button" class="preset-btn is-active" data-period="7day">7 dias</button>
+                            <button type="button" class="preset-btn" data-period="1month">1 mês</button>
+                            <button type="button" class="preset-btn" data-period="3month">3 meses</button>
+                            <button type="button" class="preset-btn" data-period="6month">6 meses</button>
+                            <button type="button" class="preset-btn" data-period="12month">1 ano</button>
+                            <button type="button" class="preset-btn" data-period="overall">Tudo</button>
+                        </div>
+                    </div>
+
+                    <div class="filter-group custom-date-group">
+                        <label for="startDate" class="filter-label">De:</label>
+                        <input type="date" id="startDate" class="date-input">
+                        <label for="endDate" class="filter-label">Até:</label>
+                        <input type="date" id="endDate" class="date-input">
+                    </div>
+
+                    <div class="filter-actions">
+                        <button type="button" id="btnRefresh">Atualizar</button>
+                    </div>
+                </div>
+
+                <div class="filter-row users-row">
+                    <div class="users-header">
+                        <span class="filter-label">Usuários <span id="userCountBadge" class="user-count-badge">(Todos)</span>:</span>
+                        <div class="users-quick-actions">
+                            <button type="button" id="btnSelectAllUsers" class="btn-sm">Todos</button>
+                            <button type="button" id="btnClearUsers" class="btn-sm">Limpar</button>
+                        </div>
+                    </div>
+                    <div id="userCheckboxes" class="user-checkboxes">
+                        <span class="empty-inline">Carregando usuários...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="errorMsg" class="window error-window" style="display: none;">
+            <div class="window-header">Erro</div>
+            <div class="window-content">Você precisa estar logado no site do Boteco para ver os dados.</div>
+        </div>
+
+        <div class="dashboard-content" id="contentArea">
+            <div class="kpi-row">
+                <div class="window">
+                    <div class="window-header">Total de Scrobbles</div>
+                    <div class="window-content kpi-value" id="kpiTotalScrobbles">0</div>
+                </div>
+                <div class="window">
+                    <div class="window-header">Músicas Diferentes</div>
+                    <div class="window-content kpi-value" id="kpiTotalTracks">0</div>
+                </div>
+                <div class="window">
+                    <div class="window-header">Artistas Diferentes</div>
+                    <div class="window-content kpi-value" id="kpiTotalArtists">0</div>
+                </div>
+                <div class="window">
+                    <div class="window-header">Total de Minutos</div>
+                    <div class="window-content kpi-value" id="kpiTotalMinutes">0</div>
+                </div>
+            </div>
+
+            <div class="charts-row">
+                <div class="window">
+                    <div class="window-header">Proporção de Gêneros</div>
+                    <div class="window-content chart-container">
+                        <canvas id="genresChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="window">
+                    <div class="window-header">Atividade por Hora (24h)</div>
+                    <div class="window-content chart-container">
+                        <canvas id="hourlyChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="window">
+                    <div class="window-header">
+                        <span>Evolução de Gêneros</span>
+                        <div class="chart-controls">
+                            <select id="granularitySelect" class="select-xs" title="Agrupamento temporal">
+                                <option value="auto" selected>Auto</option>
+                                <option value="day">Dia</option>
+                                <option value="week">Semana</option>
+                                <option value="month">Mês</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="window-content chart-container">
+                        <canvas id="genreTimelineChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="top-lists-row">
+                <div class="window">
+                    <div class="window-header">Top 20 Músicas</div>
+                    <div class="window-content list-container" id="topTracksList">
+                        <div class="empty-state">Sem dados para exibir.</div>
+                    </div>
+                </div>
+
+                <div class="window">
+                    <div class="window-header">Top 20 Álbuns</div>
+                    <div class="window-content list-container" id="topAlbumsList">
+                        <div class="empty-state">Sem dados para exibir.</div>
+                    </div>
+                </div>
+
+                <div class="window">
+                    <div class="window-header">Top 20 Artistas</div>
+                    <div class="window-content list-container" id="topArtistsList">
+                        <div class="empty-state">Sem dados para exibir.</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="window">
+                <div class="window-header">
+                    <span>Mapa por País</span>
+                    <div class="chart-controls">
+                        <button type="button" id="btnMapZoomIn" class="btn-sm" title="Aproximar">+</button>
+                        <button type="button" id="btnMapZoomOut" class="btn-sm" title="Afastar">−</button>
+                        <button type="button" id="btnMapReset" class="btn-sm" title="Resetar zoom">Reset</button>
+                    </div>
+                </div>
+                <div class="window-content map-container">
+                    <div id="worldMapChart" class="world-map-stage"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/app.js"></script>
+</body>
+</html>
